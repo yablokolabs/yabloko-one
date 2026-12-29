@@ -1,0 +1,1 @@
+Garage owners need Workshop Flow to approve repair quotes. Staff submit quotes in a browser portal. Keep a searchable history of each quote and store attached photos. A supervisor must approve the estimate before we send an email to the customer. We do not need a mobile app.

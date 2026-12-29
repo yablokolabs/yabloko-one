@@ -1,0 +1,3 @@
+[00:03:30] Customer: What would a replacement boiler cost?
+[00:03:42] Rep: I'll email you a written quote by Tuesday afternoon.
+[00:03:51] Customer: Perfect, thank you.

@@ -1,0 +1,7 @@
+Yabloko-FDE-4B and Yabloko-Sales-4B
+Copyright 2026 Yabloko Labs
+
+Yabloko Labs developed the adapter weights, synthetic examples and reference code.
+Each adapter modifies the behaviour of Qwen/Qwen3-4B-Instruct-2507 when loaded.
+The base model is distributed separately by Qwen under Apache License 2.0.
+The upstream licence includes the attribution Copyright 2024 Alibaba Cloud.
