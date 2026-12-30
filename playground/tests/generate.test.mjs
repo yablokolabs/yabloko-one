@@ -206,3 +206,25 @@ test("payment requests and generic descriptions are not customer or product name
     assert.match(mermaid(g), /Payment service/, brief);
   }
 });
+
+test("a successful empty plan and an unavailable model both give healthcare a reviewed workflow", async (t) => {
+  const prompt = "healthcare adopting AI";
+  let offline = false;
+  await serve(t, (req, res) => {
+    if (offline) return res.writeHead(503).end();
+    res.end(
+      req.method === "POST"
+        ? '{"event_id":"job-1"}'
+        : 'event: complete\ndata: [{"actor":"healthcare","system":"AI","features":[]}]\n\n'
+    );
+  });
+  const { makeGraph, mermaid } = await import("../public/graph.js");
+  for (const expected of ["model", "local"]) {
+    const result = await generate(prompt);
+    assert.equal(result.source, expected);
+    const g = makeGraph(result.plan, prompt);
+    assert.match(mermaid(g), /Human review/);
+    assert.match(g.title, /Healthcare/);
+    offline = true;
+  }
+});

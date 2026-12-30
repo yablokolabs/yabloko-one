@@ -236,3 +236,61 @@ test("unknown sparse briefs show guidance on how to get a more useful diagram", 
   await page.locator(".example").first().click();
   await expect(page.locator("#brief-hint")).toBeHidden();
 });
+
+test("healthcare adopting AI generates an editable design with local workflow changes", async ({
+  page,
+}) => {
+  let submissions = 0;
+  await page.route("https://*.hf.space/**", (route) => {
+    submissions++;
+    return route.abort();
+  });
+  await page.locator("#brief").fill("healthcare adopting AI");
+  await page.locator("#generate").click();
+  await expect(page.locator("#meta")).toContainText(
+    "Local draft + design rules",
+    { timeout: 1500 }
+  );
+  await expect(page.locator("#source")).toContainText("Human review");
+  await expect(page.locator("#scope")).toHaveValue("assistant");
+  await page.locator("#review-assumptions").click();
+  await expect(page.getByRole("dialog")).toContainText("patient records");
+  await page.keyboard.press("Escape");
+  await page.locator("#scope").selectOption("analysis");
+  await expect(page.locator("#source")).toContainText("Prediction");
+  await page.locator("#scope").selectOption("documents");
+  await expect(page.locator("#source")).toContainText("Document extraction");
+  await page.locator("#undo").click();
+  await expect(page.locator("#scope")).toHaveValue("analysis");
+  await page.locator("#scope").selectOption("public");
+  await expect(page.locator("#source")).not.toContainText("Identity provider");
+  await page.locator("#scope").selectOption("assistant");
+  await expect(page.locator("#source")).toContainText("Human review");
+  expect(submissions).toBe(1);
+  await page.goto("/?example=healthcare");
+  await expect(page.locator("#project")).toContainText("Healthcare");
+});
+test("short non-bank briefs stay local and keep their industry", async ({
+  page,
+}) => {
+  const requests = [];
+  page.on("request", (r) => {
+    if (r.url().includes("hf.space")) requests.push(r.url());
+  });
+  for (const brief of ["AI in HR", "AI at sea", "Retail"]) {
+    await page.locator("#brief").fill(brief);
+    await expect(page.locator("#generate")).toBeEnabled({ timeout: 900 });
+    await page.locator("#generate").click();
+    await expect(page.locator("#meta")).toContainText(
+      "Local draft + design rules"
+    );
+    await expect(page.locator("#source")).toContainText("review", {
+      ignoreCase: true,
+    });
+    await expect(page.locator("#project")).toContainText(
+      brief.split(" ").at(-1),
+      { ignoreCase: true }
+    );
+  }
+  expect(requests).toEqual([]);
+});

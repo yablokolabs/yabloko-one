@@ -11,7 +11,9 @@ These are small synthetic tests of exact JSON output under a single zero-shot pr
 
 ## FDE playground
 
-[Open the live diagram editor](https://fde.yablokolabs.com/) or [run it locally](playground/README.md). The editor uses a [public on-demand Space](https://huggingface.co/spaces/yablokolabs/Yabloko-FDE) and marks local keyword drafts when the GPU is unavailable. Use fictional briefs and review the generated plan before implementation.
+[Open the live diagram editor](https://fde.yablokolabs.com/) or [run it locally](playground/README.md). Try the [healthcare example](https://fde.yablokolabs.com/?example=healthcare) and switch from staff assistance to document processing. The browser suggests workflows from the task in the brief. The model weights are unchanged.
+
+Use fictional data. Briefs of 2–9 characters stay in the browser. Generation sends longer briefs to a [public Space](https://huggingface.co/spaces/yablokolabs/Yabloko-FDE) and labels local drafts if inference fails. Review the assumptions before implementation.
 
 ## Try the examples
 

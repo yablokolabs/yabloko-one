@@ -1,6 +1,12 @@
-import { includedClauses } from "./generate.js";
+import { includedClauses, requestedFeatures } from "./generate.js";
+import {
+  aiTerm,
+  workflowDesign,
+  workflowFor,
+  workflowContext,
+} from "./workflows.js";
 
-export function isBanking(scope) {
+function isBanking(scope) {
   const financial = scope.replace(
     /\b(?:food|blood|river|power|question|seed|data|image|word|sperm|tissue|eye|memory|test|item|donation)[ -]banks?\b/gi,
     ""
@@ -27,28 +33,17 @@ function requestsPayment(scope) {
 }
 
 function serviceIntent(brief, scope, overrides) {
-  if (
-    /\b(image generation|image classifier|model training|train a model)\b/i.test(
-      scope
-    )
-  )
-    return null;
   const banking = isBanking(scope);
+  const workflow = workflowFor(scope);
   const ai =
-    /\b(?:AI|gen[ -]?AI|artificial intelligence|chatbots?|LLMs?|copilot|language models?|virtual assistants?)\b/i.test(
-      scope
-    );
+    aiTerm.test(scope) ||
+    workflow === "training" ||
+    /\bimage classifier\b/i.test(scope);
   const civic =
     !banking &&
     /\b(government|govt|gov|council|municipal\w*|city|public services?|citizens?|public sector|state agency|residents?)\b/i.test(
       scope
     );
-  const service =
-    /\b(access|services?|support|help|advi[cs]\w+|assistant|questions?|guidance|chatbot|information|enquir\w+|portal|copilot|faqs?|answers?|customers?|clients?|members?|patients?|students?|employees?|users?|staff)\b/i.test(
-      scope
-    );
-  if (!banking && !(ai && (service || civic))) return null;
-
   const internal =
     /\b(internal(?: staff)?|staff only|employees only|for (?:its |their )?(?:staff|employees|tellers|bankers))\b/i.test(
       scope
@@ -58,7 +53,12 @@ function serviceIntent(brief, scope, overrides) {
     /\b((?:public )?(?:information|guidance|faqs?|answers?)[ -]only|only (?:public |provide |publish )*(?:information|guidance|answers|faqs?)|anonymous|(?:no|without) (?:a )?(?:log[ -]?in|sign[ -]?in|personal (?:data|records|services)|accounts?|authentication))\b/i.test(
       brief
     );
+  const privateRecords =
+    /\b(?:(?:medical|health|patient|customer|personal|student) records?|ehr|emr)\b/i.test(
+      scope
+    );
   const protectedRequest =
+    privateRecords ||
     /\b(account\w*|balances?|personal|transactions?|benefits|appointments?|apply|applications?|status|private|sign[ -]?in|authentication|payments?|permits?|tax|upload\w*)\b/i.test(
       scope
     );
@@ -73,12 +73,35 @@ function serviceIntent(brief, scope, overrides) {
     (!infoOnly &&
       (banking
         ? !guidance || protectedRequest || moveMoney
-        : !readOnly &&
-          (protectedRequest ||
-            (isPublic && /\b(?:access|use|request|apply)\b/i.test(scope)))));
+        : protectedRequest ||
+          (isPublic && /\b(?:access|use|request|apply)\b/i.test(scope))));
   const transfers =
     banking && personal && (overrides.transfers ?? (moveMoney && !readOnly));
-  return { banking, ai, isPublic, internal, personal, transfers };
+  const audience =
+    /\b(?:public|customers?|clients?|members?|patients?|passengers?|visitors?|citizens?|residents?|chatbots?|faqs?)\b/i.test(
+      scope
+    );
+  const service = infoOnly || personal || (audience && !internal);
+  const specificTask =
+    workflow !== "assistant" && !infoOnly && !transfers && !privateRecords;
+
+  let selected = null;
+  if (ai && ((!banking && !isPublic) || specificTask)) {
+    selected =
+      overrides.workflow ??
+      (specificTask || !service ? workflow : personal ? "personal" : "public");
+  }
+  return {
+    banking,
+    ai,
+    isPublic,
+    internal,
+    personal,
+    transfers,
+    readOnly,
+    workflow: selected,
+    privateRecords,
+  };
 }
 
 function serviceNames(plan, scope, intent) {
@@ -102,11 +125,18 @@ function serviceNames(plan, scope, intent) {
     : isPublic
     ? "Public service assistant"
     : "AI service assistant";
-  const title = guess && !(named && system) ? fallback : system;
+  const general = intent.workflow && !banking && !isPublic;
+  const title = general
+    ? workflowContext(scope, plan, intent.workflow).title
+    : guess && !(named && system)
+    ? fallback
+    : system;
   const group = scope.match(
     /\b(?:residents|citizens|taxpayers|students|applicants|visitors|patients|customers|employees|passengers|travellers|members|clients|tellers|staff|partners|merchants|depositors|borrowers)\b/i
   )?.[0];
   let actor = group || plan.actor || "Users";
+  if (general && !group && !scope.startsWith(actor))
+    actor = internal ? "Staff" : "Service users";
   if (banking && internal) actor = "Bank staff";
   else if (
     banking &&
@@ -132,10 +162,46 @@ function serviceNames(plan, scope, intent) {
 export function serviceDesign(plan, brief, overrides = {}) {
   const scope = includedClauses(brief).join(" ").trim();
   const intent = serviceIntent(brief, scope, overrides);
-  if (!intent) return null;
-  const { banking, ai, isPublic, internal, personal, transfers } = intent;
+  const {
+    banking,
+    ai,
+    isPublic,
+    internal,
+    personal,
+    transfers,
+    workflow,
+    readOnly,
+  } = intent;
+  const features = new Set([...plan.features, ...requestedFeatures(scope)]);
+  const noStorage =
+    /\b(?:no|without|avoid|do not) (?:any )?(?:storing|storage|saving|persistence|logging|logs?)\b/i.test(
+      brief
+    );
+  if (intent.privateRecords) {
+    if (personal) features.add("database");
+    else features.delete("database");
+  }
+  if (noStorage || /\b(?:no|without) (?:a )?database\b/i.test(brief))
+    features.delete("database");
+  if (!banking && !ai) {
+    // Keep explicit component plans and intentionally minimal tools as specified.
+    if (
+      features.size ||
+      !scope ||
+      /\b(?:calculator|single component|two (?:nodes|blocks)|backend only|offline only|stateless)\b/i.test(
+        scope
+      )
+    )
+      return null;
+    return workflowDesign(plan, scope, "operations", features);
+  }
+  if (workflow && !["personal", "public"].includes(workflow))
+    return workflowDesign(plan, scope, workflow, features, {
+      noStorage,
+      readOnly,
+    });
   const { title, actor } = serviceNames(plan, scope, intent);
-  const has = (f) => plan.features.includes(f);
+  const has = (f) => features.has(f);
   const nodes = [],
     edges = [];
   const node = (id, col, row, title, sub, icon) =>
@@ -167,11 +233,21 @@ export function serviceDesign(plan, brief, overrides = {}) {
     portal
   );
   link("user", portal, "HTTPS");
-  if (mobile && web) {
-    nodes.at(-1).x = -160;
-    node("mobile", 0.52, 1, "Mobile app", "Mobile client", "mobile");
-    link("user", "mobile", "HTTPS");
-    link("mobile", portal, "Uses");
+  const otherClients = [mobile && "mobile", api && "api"].filter(
+    (id) => id && id !== portal
+  );
+  nodes.at(-1).x = -155 * otherClients.length;
+  for (const [i, id] of otherClients.entries()) {
+    node(
+      id,
+      1 + i - otherClients.length / 2,
+      1,
+      id === "mobile" ? "Mobile app" : "Client API",
+      "Client channel",
+      id
+    );
+    link("user", id, "HTTPS");
+    link(id, portal, "Uses");
   }
 
   const left = personal ? -1 : -0.57;
@@ -208,7 +284,7 @@ export function serviceDesign(plan, brief, overrides = {}) {
     if (banking && personal)
       node(
         "review",
-        mobile && web ? -1.52 : -1,
+        -1 - otherClients.length / 2,
         1,
         "Staff support",
         "Human handoff",
@@ -239,18 +315,19 @@ export function serviceDesign(plan, brief, overrides = {}) {
       internal ? "Role-scoped API" : "User-scoped API",
       "app"
     );
-    node(
-      "audit",
-      banking ? 1 : 0,
-      banking ? 3 : 4,
-      "Audit log",
-      "Redacted events",
-      "queue"
-    );
+    if (!noStorage)
+      node(
+        "audit",
+        banking ? 1 : 0,
+        banking ? 3 : 4,
+        "Audit log",
+        "Redacted events",
+        "queue"
+      );
     link(portal, "app", banking ? "Accounts" : "My services");
     link("app", "identity", "Verify");
     link("app", "services", "Authorized");
-    link("services", "audit", "Log event");
+    if (!noStorage) link("services", "audit", "Log event");
     if (banking) {
       node("core", 0, 4, "Core banking", "Account ledger", "db");
       link("services", "core", "Read only");
@@ -265,7 +342,14 @@ export function serviceDesign(plan, brief, overrides = {}) {
       link("payments", "core", "Post funds");
     }
     const details = [
-      ["database", "db", "Records", "Private data", "db", "Read / write"],
+      [
+        "database",
+        "db",
+        "Records",
+        "Private data",
+        "db",
+        readOnly ? "Read only" : "Read / write",
+      ],
       ["files", "files", "Uploads", "Private storage", "files", "Save files"],
       [
         "notifications",

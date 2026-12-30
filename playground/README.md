@@ -8,7 +8,7 @@
 
 Choosing an example loads a prepared graph. Editing, undo, redo and export run in the browser. Reloading clears the in-memory history. Download SVG or PNG to keep the layout, or export Mermaid to edit the flowchart text elsewhere.
 
-**Generate diagram** sends valid briefs of 10 or more characters after trimming to the [public Hugging Face Space](https://huggingface.co/spaces/yablokolabs/Yabloko-FDE), including during local preview. Supported shorter briefs such as `a bank` run entirely in the browser. Keep personal information, private designs and customer records out of the demo. For remote requests, the browser omits cookies and the referrer but sends the full brief.
+**Generate diagram** sends valid briefs of 10 or more characters after trimming to the [public Hugging Face Space](https://huggingface.co/spaces/yablokolabs/Yabloko-FDE), including during local preview. Briefs of 2–9 characters such as `AI in HR` or `Retail` stay in the browser. Include at least one letter. Keep personal information, private designs and customer records out of the demo. For remote requests, the browser omits cookies and the referrer but sends the full brief.
 
 The Space accepts 10 to 2,400 characters. It rejects reserved chat markers, then runs [Yabloko-FDE-4B](https://huggingface.co/yablokolabs/Yabloko-FDE-4B) on shared ZeroGPU hardware. The browser submits a Gradio job, follows its event stream and ignores heartbeat events. Both the Space and the browser check that the actor and system occur in the brief and that the selected features are known and unique.
 
@@ -18,11 +18,19 @@ Check the source label above the diagram.
 | --- | --- |
 | Example | A built-in example selected in the editor |
 | Yabloko-FDE-4B | A model response that passed validation |
-| Local draft | Browser rules for a supported short brief or after a timeout, service error, quota limit or failed validation |
+| Local draft | Browser rules for a short brief or after a timeout, service error, quota limit or failed validation |
 
 One public test took about 30 seconds. Queue time varies with [ZeroGPU availability and daily quota](https://huggingface.co/docs/hub/spaces-zerogpu). The browser waits up to 50 seconds for submission and completion together. Switching to a local draft cannot retract a brief already submitted. Cancel stops the browser from applying the result.
 
-If the editor cannot recognise the use case and draws only two nodes, a hint asks for more detail. Add a user, an action and the data involved. Review all plans against the original brief. The editor supplies the layout, default services and protocols. A valid plan can still omit a requirement or include something the brief excludes.
+## Choosing a workflow
+
+**+ design rules** means the browser added assumptions to a model response, example or local draft. It matches the task across industries. `AI for retail demand forecasting` suggests a prediction workflow. `Insurance wants AI to extract invoice data` suggests document processing. The model weights and output format are unchanged.
+
+[Open the healthcare example](https://fde.yablokolabs.com/?example=healthcare). The brief `healthcare adopting AI` assumes a staff assistant. Care teams sign in, ask questions and review drafts that cite approved care guidelines. The diagram includes quality checks and an audit log of redacted events. It assumes no access to patient records or automated clinical decisions.
+
+Use **Assumed workflow** to choose a staff assistant, prediction and analysis, document processing, model training, public guidance only, or guidance and personal services. Changing the selection rebuilds the draft locally. Undo restores your edits.
+
+A bare industry name such as `Retail` can suggest request intake, handling and human review without AI or a database. An explicitly simple tool can keep just two nodes. If the editor asks for more detail, add a user, an action and the data involved.
 
 ## Banking scope
 
@@ -30,11 +38,11 @@ If the editor cannot recognise the use case and draws only two nodes, a hint ask
 
 Use the scope selector to choose public guidance only, read-only account access or account access with transfers. The transfer path shows the customer confirming the payee and amount, a risk check and the payment service posting the transfer. See the [OWASP transaction authorisation guidance](https://cheatsheetseries.owasp.org/cheatsheets/Transaction_Authorization_Cheat_Sheet.html). The diagram makes no claim of regulatory compliance.
 
-## AI services and design assumptions
+## Public and personal services
 
-[Open the public service example](https://fde.yablokolabs.com/?example=public-services). A label ending in **+ design rules** means the browser applied design rules to a model response or local draft. These rules recognise banking briefs and requests for AI assistance with customer questions, even when the brief omits the word “service”.
+[Open the public service example](https://fde.yablokolabs.com/?example=public-services). An AI brief that asks for FAQs only uses public guidance and omits sign-in and private records.
 
-The public question path filters user input and limits the assistant to approved information. The optional personal service path places access decisions outside the assistant. Review the assumed scope. Selecting **Public guidance only** removes the identity, private service and audit branch from the draft. Changing scope rebuilds the draft from the extracted plan. Undo restores the preceding edits.
+The assistant reads approved information. When a brief also requests protected records, users access them through a separate authenticated service. A read-only request omits the write path. Review the proposed controls before implementation.
 
 The review dialog links to the [UK Government AI Playbook](https://www.gov.uk/government/publications/ai-playbook-for-the-uk-government), [NIST digital identity risk management](https://pages.nist.gov/800-63-4/sp800-63/dirm/) and [OWASP guidance on excessive agency](https://genai.owasp.org/llmrisk/llm062025-excessive-agency/). The diagram is a starting point for a design review. Confirm the jurisdiction, legal obligations, service impact, data boundaries and escalation process. A graph cannot establish whether security controls are implemented or effective.
 
@@ -78,7 +86,7 @@ The editor tests use the preview on port 4382 by default. Keep `npm --prefix pla
 python3 -m http.server 4382 --bind 127.0.0.1 --directory playground/dist
 ```
 
-Run the local browser checks from a second terminal. The filter skips both tests that start a Gradio request.
+Run the local browser checks from a second terminal. The filter skips both tests that can reach the public Space.
 
 ```sh
 npm --prefix playground run test:browser -- --grep-invert 'real brief|pending generation'

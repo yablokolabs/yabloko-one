@@ -860,7 +860,7 @@ dialog select {
   background: #e6efff;
   color: #3165d1;
 }
-.example:nth-child(5) i:first-child {
+.example:nth-child(6) i:first-child {
   background: #fff0db;
   color: #c46b13;
 }

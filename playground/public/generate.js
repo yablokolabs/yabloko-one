@@ -19,6 +19,10 @@ const keywords = {
 export function includedClauses(brief) {
   return brief
     .replace(
+      /\b(?:generative ai|gen[ -]?ai|ai|ml|artificial intelligence|machine learning|chatbots?|llms?) (?:is |are )?(?:not (?:allowed|permitted|supported|needed|required|in scope)|prohibited|disabled|forbidden|out of scope)\b/gi,
+      " "
+    )
+    .replace(
       /\b(?:no|without|exclude) (?:ai|chatbots?|transfers?|payments?) (?:in|for|on)\b/gi,
       " "
     )
@@ -31,7 +35,7 @@ export function includedClauses(brief) {
     )
     .filter(
       (part) =>
-        !/\b(out of scope|next year|next quarter|future|postponed|deferred|not (?:needed|required|necessary|in scope))\b/i.test(
+        !/\b(out of scope|next year|next quarter|future (?:work|phase|release|feature|version)|postponed|deferred|not (?:needed|required|necessary|in scope))\b/i.test(
           part
         )
     )
@@ -41,6 +45,10 @@ export function includedClauses(brief) {
           /\b(?:no|not|cannot|can['’]t|without|exclude\w*|avoid|don['’]t|doesn['’]t)\b/i
         )[0]
     );
+}
+
+export function requestedFeatures(scope) {
+  return Object.keys(keywords).filter((key) => keywords[key].test(scope));
 }
 
 function localPlan(brief) {
@@ -61,10 +69,7 @@ function localPlan(brief) {
     candidate && !/^to\b/i.test(candidate)
       ? candidate
       : named?.[1] || "Untitled project";
-  const clauses = includedClauses(brief);
-  const features = Object.keys(keywords).filter((key) =>
-    clauses.some((part) => keywords[key].test(part))
-  );
+  const features = requestedFeatures(includedClauses(brief).join(" "));
   return { actor: actor.trim(), system: system.trim(), features };
 }
 

@@ -1,6 +1,6 @@
 import { icon } from "./icons.js";
 import { generate } from "./generate.js";
-import { isBanking } from "./reference.js";
+import { workflowLabels } from "./workflows.js";
 import { makeGraph, addNode, removeNode, mermaid, palette } from "./graph.js";
 import { bounds, render, standalone } from "./render.js";
 
@@ -43,6 +43,15 @@ const samples = [
     features: [],
     text: "A bank wants customers to use AI for guidance and securely check their account balances.",
     key: "banking",
+  },
+  {
+    title: "Healthcare AI",
+    icon: "sparkle",
+    actor: "Care teams",
+    system: "Healthcare AI",
+    features: [],
+    text: "healthcare adopting AI",
+    key: "healthcare",
   },
   {
     title: "Customer support",
@@ -121,21 +130,35 @@ function redraw() {
     graph.edges.length +
     " connections";
   $("#source").textContent = mermaid(graph);
-  $("#assumptions").hidden = !graph.reference;
+  const operations = graph.reference?.workflow === "operations";
+  $("#assumptions").hidden = !graph.reference || operations;
   $("#brief-hint").hidden =
-    graph.nodes.length !== 2 || !!graph.reference || graph.origin === "Example";
-  if (graph.reference) {
-    const { banking, personal, transfers } = graph.reference;
+    !operations &&
+    (graph.nodes.length !== 2 ||
+      !!graph.reference ||
+      graph.origin === "Example");
+  if (graph.reference && !operations) {
+    const { banking, personal, transfers, workflow } = graph.reference;
     const scope = $("#scope");
+    $("label[for=scope]").textContent = workflow
+      ? "Assumed workflow"
+      : "Assumed service scope";
+    const choices = workflow
+      ? workflowLabels
+      : banking
+      ? {
+          personal: "Read-only account access",
+          public: "Public guidance only",
+          transfers: "Accounts and transfers",
+        }
+      : { personal: workflowLabels.personal, public: workflowLabels.public };
     scope.replaceChildren(
-      new Option(
-        banking ? "Read-only account access" : "Guidance and personal services",
-        "personal"
-      ),
-      new Option("Public guidance only", "public")
+      ...Object.entries(choices).map(
+        ([value, label]) => new Option(label, value)
+      )
     );
-    if (banking) scope.add(new Option("Accounts and transfers", "transfers"));
-    scope.value = transfers ? "transfers" : personal ? "personal" : "public";
+    scope.value =
+      workflow ?? (transfers ? "transfers" : personal ? "personal" : "public");
   }
   $("#meta").textContent = $("#meta").textContent.replace(
     "1 connections",
@@ -199,11 +222,11 @@ function updateInput() {
   $("#counter").textContent = brief.value.length + " / 2,400";
   const text = brief.value.trim();
   const short = text.length < 10;
-  $("#generate").disabled =
-    !job && ((short && !isBanking(text)) || text.includes("<|"));
+  const valid = text.length >= 2 && /\p{L}/u.test(text) && !text.includes("<|");
+  $("#generate").disabled = !job && !valid;
   $("#disclosure").textContent = job
     ? "Waiting for shared GPU capacity…"
-    : short && isBanking(text)
+    : short && valid
     ? "Short brief. This draft stays in your browser."
     : "Sent to Hugging Face. Avoid sensitive data.";
   $("#clear").disabled = !brief.value;
@@ -233,10 +256,12 @@ function replace(next) {
 $("#scope").onchange = () => {
   cancelGeneration();
   const { input, origin, reference } = graph;
+  const selection = $("#scope").value;
   replace({
     ...makeGraph(reference.plan, input, {
-      personal: $("#scope").value !== "public",
-      transfers: $("#scope").value === "transfers",
+      workflow: reference.workflow ? selection : undefined,
+      personal: selection === "personal" || selection === "transfers",
+      transfers: selection === "transfers",
     }),
     input,
     origin,
@@ -347,7 +372,40 @@ function edit(mode, id) {
     : adding
     ? "Add node"
     : "Save changes";
-  if (mode === "assumptions") {
+  const workflow = graph.reference?.workflow;
+  if (
+    mode === "assumptions" &&
+    workflow &&
+    !["public", "personal"].includes(workflow)
+  ) {
+    const guidance = {
+      assistant:
+        "Staff ask questions about approved material. The assistant cites its sources. A person checks each answer before use.",
+      analysis:
+        "The model scores validated inputs. A person reviews predictions before acting. Check errors and drift against actual outcomes.",
+      documents:
+        "Scan files and remove sensitive content before extracting fields. A person checks the fields before release.",
+      training:
+        "Train only on approved data. Test the candidate on separate examples and require review before registering a version.",
+    };
+    $("#fields").innerHTML = `
+      <p><strong>${workflowLabels[workflow]}</strong><br>${
+      guidance[workflow]
+    }</p>
+      <p><strong>Design assumptions</strong><br>This is a suggested staff workflow. Confirm who has access, what data is allowed, and who reviews the results. Changing the workflow rebuilds this draft locally.</p>
+      ${
+        graph.reference.healthcare
+          ? "<p><strong>Healthcare</strong><br>This design assumes no access to patient records or automatic clinical decisions. Define the intended use and review data handling before deployment.</p>"
+          : ""
+      }
+      <div class="refs"><a href="https://www.nist.gov/itl/ai-risk-management-framework" rel="noopener noreferrer" target="_blank">NIST AI Risk Management Framework ↗</a>
+      ${
+        graph.reference.healthcare
+          ? '<a href="https://www.who.int/publications/i/item/9789240084759" rel="noopener noreferrer" target="_blank">WHO guidance on AI for health ↗</a>'
+          : ""
+      }
+      </div>`;
+  } else if (mode === "assumptions") {
     const { banking, personal, transfers, ai, internal, isPublic } =
       graph.reference;
     $("#fields").innerHTML = `
@@ -391,7 +449,7 @@ function edit(mode, id) {
      }</div>`;
   } else if (guide) {
     $("#fields").innerHTML =
-      "<p><strong>1. Write a brief</strong><br>Name the product, its users and the capabilities they need. Try one of the examples.</p><p><strong>2. Generate a draft</strong><br>Briefs of 10 characters or more go to the public Hugging Face Space. Short banking briefs stay in the browser. Keep private information out. When the model is unavailable, a local keyword draft is labelled on the canvas.</p><p><strong>3. Review and edit</strong><br>Drag nodes or the canvas. Select a node to rename it or add a connection. Select a line label to edit it. Review every component and protocol before implementation.</p><p><strong>4. Export</strong><br>Download an image or copy Mermaid source. Changes last until you reload this page.</p>";
+      "<p><strong>1. Write a brief</strong><br>Name the product, its users and the capabilities they need. Try one of the examples.</p><p><strong>2. Generate a draft</strong><br>Briefs of 10 characters or more go to the public Hugging Face Space. Short briefs stay in the browser. Keep private information out. When the model is unavailable, a local keyword draft is labelled on the canvas.</p><p><strong>3. Review and edit</strong><br>Drag nodes or the canvas. Select a node to rename it or add a connection. Select a line label to edit it. Review every component and protocol before implementation.</p><p><strong>4. Export</strong><br>Download an image or copy Mermaid source. Changes last until you reload this page.</p>";
   } else if (mode === "title") field("title", "Diagram name", graph.title, 60);
   else if (connect) field("label", "Connection label", edge.label, 16);
   else {
