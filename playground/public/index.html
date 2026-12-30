@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FDE Playground · Yabloko Labs</title>
+    <meta
+      name="description"
+      content="Turn a business brief into an editable architecture diagram with Yabloko-FDE-4B. Export to SVG, PNG or Mermaid."
+    />
+    <link rel="icon" href="./brand.svg" />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <img src="./brand.svg" alt="" width="33" height="33" />Yabloko<span
+          class="labs"
+        >
+          Labs</span
+        >
+      </div>
+      <span class="slash">/</span><span class="product">FDE Playground</span>
+      <div class="spacer"></div>
+      <button id="guide" aria-label="Guide" class="plain">
+        <i data-icon="guide"></i><span>Guide</span>
+      </button>
+      <div class="drop">
+        <button
+          id="export"
+          aria-expanded="false"
+          aria-controls="exports"
+          class="dark"
+        >
+          <i data-icon="export"></i>Export<i data-icon="chevron"></i>
+        </button>
+        <div id="exports" class="menu" hidden>
+          <button data-format="png"><i data-icon="image"></i>PNG image</button>
+          <button data-format="svg">
+            <i data-icon="diamond"></i>SVG vector
+          </button>
+          <button data-format="mmd">
+            <i data-icon="api"></i>Mermaid source
+          </button>
+        </div>
+      </div>
+    </header>
+    <main>
+      <aside>
+        <section class="brief-box">
+          <div class="row">
+            <label for="brief">Business brief</label
+            ><button class="plain subtle" id="clear">Clear</button>
+          </div>
+          <div class="field">
+            <textarea
+              id="brief"
+              maxlength="2400"
+              aria-describedby="disclosure"
+              spellcheck="false"
+              placeholder="Describe your project, its users and what it needs to do…"
+            ></textarea>
+            <div class="row field-bottom"><span id="counter"></span></div>
+          </div>
+          <button id="generate" class="blue">
+            <i data-icon="sparkle"></i><span>Generate diagram</span
+            ><kbd title="Control or Command + Enter">⌘ ↵</kbd>
+          </button>
+          <div id="disclosure">Sent to Hugging Face. Avoid sensitive data.</div>
+        </section>
+        <section id="assumptions" hidden>
+          <label for="scope">Assumed service scope</label>
+          <select id="scope">
+            <option value="personal">Guidance and personal services</option>
+            <option value="public">Public guidance only</option>
+          </select>
+          <p>Changing scope rebuilds this draft. Undo restores your edits.</p>
+          <button id="review-assumptions">
+            <i data-icon="shield"></i>Review assumptions
+          </button>
+        </section>
+        <section class="presets">
+          <div class="eyebrow">Try an example</div>
+          <div id="samples"></div>
+        </section>
+        <div class="model">
+          <a
+            href="https://huggingface.co/yablokolabs/Yabloko-FDE-4B"
+            target="_blank"
+            rel="noopener noreferrer"
+            ><span class="chip"><i data-icon="chip"></i></span
+            ><span><small>Powered by</small>Yabloko-FDE-4B</span
+            ><i data-icon="upRight"></i
+          ></a>
+        </div>
+      </aside>
+      <section id="workspace" aria-label="Diagram workspace">
+        <div id="canvas">
+          <svg
+            id="map"
+            xmlns="http://www.w3.org/2000/svg"
+            role="group"
+            aria-label="Editable architecture diagram"
+          ></svg>
+        </div>
+        <div class="controls">
+          <div class="heading">
+            <button id="rename" class="plain" title="Rename diagram">
+              <span id="project"></span><i data-icon="edit"></i>
+            </button>
+            <div id="meta"></div>
+          </div>
+          <div class="tabs float">
+            <button aria-pressed="true" id="diagram">
+              <i data-icon="canvas"></i>Diagram</button
+            ><button aria-pressed="false" id="mermaid">
+              <i data-icon="api"></i>Mermaid
+            </button>
+          </div>
+        </div>
+        <div id="tools">
+          <div class="float group">
+            <button id="add" aria-label="Add component" title="Add component">
+              <i data-icon="plus"></i><span> Add node</span></button
+            ><b></b
+            ><button id="undo" aria-label="Undo" title="Undo">
+              <i data-icon="undo"></i></button
+            ><button id="redo" aria-label="Redo" title="Redo">
+              <i data-icon="redo"></i>
+            </button>
+          </div>
+          <div class="float group">
+            <button id="out" aria-label="Zoom out" title="Zoom out">
+              <i data-icon="minus"></i>
+            </button>
+            <button id="zoom" title="Reset zoom"></button>
+            <button id="in" aria-label="Zoom in" title="Zoom in">
+              <i data-icon="plus"></i></button
+            ><b></b>
+            <button id="fit" aria-label="Fit to view" title="Fit to view">
+              <i data-icon="fit"></i>
+            </button>
+          </div>
+        </div>
+        <div class="code-panel" hidden>
+          <div class="row">
+            <strong>Mermaid source</strong
+            ><button class="plain" id="copy">
+              <i data-icon="copy"></i>Copy
+            </button>
+          </div>
+          <pre id="source"></pre>
+        </div>
+        <div id="toast" role="status" hidden></div>
+      </section>
+    </main>
+    <dialog id="modal" aria-labelledby="dialog-title">
+      <form id="editor">
+        <div class="row">
+          <h2 id="dialog-title"></h2>
+          <button type="button" class="plain" id="close" aria-label="Close">
+            <i data-icon="close"></i>
+          </button>
+        </div>
+        <div id="fields"></div>
+        <div class="actions">
+          <button type="button" class="plain" id="delete">
+            <i data-icon="trash"></i>Delete
+          </button>
+          <button type="submit" id="save" class="blue">Save changes</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

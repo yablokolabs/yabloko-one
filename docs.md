@@ -13,13 +13,18 @@ Path: @/
 - `release.training_pair` checks each target against its input before encoding. Inference uses the same prompt builder. It rejects empty input and reserved chat markers. Treat the remaining text as untrusted.
 - Pass generated JSON through `release.check` before using a prediction. A validation error needs separate handling from a valid Sales result with all fields null.
 - `diagrams.render` converts a checked FDE plan into Mermaid system context and container views. The renderer cleans actor and system labels and maps features to predefined nodes and relationships. The protocols and storage choices are design assumptions for review.
+- The [FDE playground](playground/README.md) sends the English brief directly from the browser to a public Gradio Space. The Cloudflare Worker serves the built editor from `playground/dist`. The Space loads the pinned FDE adapter on the CPU before moving the model to ZeroGPU and calls the same generation code as the command line.
+- The Space and browser each check the returned plan. The browser creates its own editable graph from the plan and the brief. It keeps the graph in memory and generates the SVG, PNG and Mermaid exports locally.
 
 ### Core Implementation
 
+- `playground/build.mjs` bundles the script with esbuild and embeds it with the styles, fonts and logo in `dist/index.html`. The build derives the content security policy in `dist/_headers` from the exact inline script and stylesheet. Rebuild and deploy the pair together.
 - `train.encode` masks the prompt during training. Only the JSON answer and end token contribute to the loss. Batch padding is also masked.
 - `train.run` evaluates the base, fits a task adapter and reloads the saved adapter for evaluation. It unloads the adapter without merging before the next task. Keep training and evaluation data separate.
 - Both evaluations use greedy generation on the same cases. The output directory contains raw predictions alongside the expected answers. Invalid responses stay in the denominator. Exact match compares decoded objects, including feature order.
 - `integration.py` checks prompt boundaries against the tokenizer's chat template. A small, randomly initialised Qwen3 network tests whether saving, reloading and disabling an adapter reproduce the expected logits. This exercise checks the training pipeline only.
+
+- The playground applies a separate design rule for AI service briefs. It builds a proposed public guidance flow and an optional protected service flow. The scope selector rebuilds the draft locally. The model schema and adapter checkpoint remain unchanged.
 
 ### Things to Know
 
@@ -27,5 +32,7 @@ Path: @/
 - FDE requires actor and system names to occur in the brief and accepts unique features from a fixed vocabulary. Review exclusions and future plans manually. A valid feature can still be out of scope.
 - Sales holdouts use different dialogue and FDE holdouts use different product names. Shared conventions and synthetic wording limit generalisation. Keep evaluation cases out of training data and prompt examples. If they guide tuning, create a fresh holdout before reporting results.
 - Evaluation files include full inputs. Use only data approved for the intended storage and release. Test on independently labelled, authorised examples before using predictions in a customer workflow.
+- The editor distinguishes an example, a model response that passed validation and a local keyword draft. A quota limit, timeout or rejected response can trigger the draft after the brief has already left the browser. A user cancellation stops the browser from applying a late result.
+- Keep the FDE feature vocabulary, server validation, browser checks and both renderers in sync. When changing the Space host, update the browser endpoint and the connection origin in `playground/build.mjs` before rebuilding.
 
 Created and maintained by Nori.

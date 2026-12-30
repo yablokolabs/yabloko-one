@@ -9,6 +9,10 @@ Two independent English LoRA adapters use [Qwen3-4B-Instruct-2507](https://huggi
 
 These are small synthetic tests of exact JSON output under a single zero-shot prompt per task. Both models use that same prompt. Invalid outputs count as errors. These scores do not measure customer outcomes or deployment readiness.
 
+## FDE playground
+
+[Open the live diagram editor](https://fde.yablokolabs.com/) or [run it locally](playground/README.md). The editor uses a [public on-demand Space](https://huggingface.co/spaces/yablokolabs/Yabloko-FDE) and marks local keyword drafts when the GPU is unavailable. Use fictional briefs and review the generated plan before implementation.
+
 ## Try the examples
 
 Use Python 3.12 and a CUDA GPU that supports BF16. The training environment used a single L40S and a CUDA 12.8 build of PyTorch. Review the downloaded source before running it. Each adapter is about 19 MB. The shared base download is about 8 GB.

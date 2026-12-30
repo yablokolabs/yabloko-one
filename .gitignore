@@ -5,3 +5,9 @@ __pycache__/
 artifacts
 *.pyc
 .env*
+node_modules/
+.wrangler/
+test-results/
+playwright-report/
+
+playground/dist/
