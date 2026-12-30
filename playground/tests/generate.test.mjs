@@ -160,3 +160,49 @@ test("a short public sector brief never turns an infinitive into a project name"
     "Public service assistant"
   );
 });
+
+test("banking intent survives both an empty model plan and a quota failure", async (t) => {
+  const prompt = "Customers use Cedar to access banking services with AI.";
+  const empty = { actor: "Customers", system: "Cedar", features: [] };
+  let quota = false;
+  await serve(t, (req, res) =>
+    res.end(
+      req.method === "POST"
+        ? '{"event_id":"job-1"}'
+        : quota
+        ? 'event: error\ndata: "ZeroGPU quota exceeded"\n\n'
+        : "event: complete\ndata: " + JSON.stringify([empty]) + "\n\n"
+    )
+  );
+  const { makeGraph, mermaid } = await import("../public/graph.js");
+  for (const expected of ["model", "local"]) {
+    const result = await generate(prompt);
+    assert.equal(result.source, expected);
+    const graph = makeGraph(result.plan, prompt);
+    assert.equal(graph.title, "Cedar");
+    assert.match(mermaid(graph), /Core banking/);
+    assert.match(mermaid(graph), /AI assistant/);
+    quota = true;
+  }
+});
+
+test("payment requests and generic descriptions are not customer or product names", async (t) => {
+  await serve(t, (_, res) => res.writeHead(503).end());
+  const { makeGraph, mermaid } = await import("../public/graph.js");
+  for (const brief of [
+    "A bank for online payments",
+    "Mobile banking app for payments",
+    "Bank customers need an app to make payments",
+    "A bank to handle payments and transfers",
+  ]) {
+    const { plan } = await generate(brief);
+    const g = makeGraph(plan, brief);
+    assert.equal(
+      g.nodes.find((n) => n.id === "user").title,
+      "Customers",
+      brief
+    );
+    assert.match(g.title, /bank/i, brief);
+    assert.match(mermaid(g), /Payment service/, brief);
+  }
+});

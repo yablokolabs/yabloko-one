@@ -18,6 +18,14 @@ const keywords = {
 
 export function includedClauses(brief) {
   return brief
+    .replace(
+      /\b(?:no|without|exclude) (?:ai|chatbots?|transfers?|payments?) (?:in|for|on)\b/gi,
+      " "
+    )
+    .replace(
+      /\b(?:(?:money|funds?|online) )?(?:transfers?|payments?) (?:are |is )?(?:not (?:allowed|permitted|supported|required|needed)|disabled|forbidden|prohibited)\b/gi,
+      " "
+    )
     .split(
       /[.!?;\n]+|,\s*(?=just|send|use|provide|include|add|only|build|require)|\b(?:but|however)\b/i
     )
@@ -30,7 +38,7 @@ export function includedClauses(brief) {
     .map(
       (part) =>
         part.split(
-          /\b(?:no|not|without|exclude\w*|avoid|don['’]t|doesn['’]t)\b/i
+          /\b(?:no|not|cannot|can['’]t|without|exclude\w*|avoid|don['’]t|doesn['’]t)\b/i
         )[0]
     );
 }
@@ -102,6 +110,13 @@ async function completion(response) {
 
 export async function generate(brief, signal) {
   signal?.throwIfAborted();
+  if (brief.trim().length < 10) {
+    return {
+      plan: localPlan(brief.trim()),
+      source: "local",
+      reason: "Brief too short for the model.",
+    };
+  }
   const deadline = AbortSignal.timeout(50000);
   const options = {
     signal: signal ? AbortSignal.any([signal, deadline]) : deadline,

@@ -337,9 +337,9 @@ kbd {
   color: #098075;
   background: #dcf6f0;
 }
-.example:nth-child(3) i:first-child {
-  color: #c46b13;
-  background: #fff0db;
+.example:nth-child(4) i:first-child {
+  color: #366349;
+  background: #ddf8eb;
 }
 .example i:last-child,
 .model a > i {
@@ -811,6 +811,7 @@ dialog select {
     display: none;
   }
 }
+#brief-hint,
 #assumptions {
   margin: 20px 0 0;
   border: 1px solid #d8e2fd;
@@ -818,6 +819,7 @@ dialog select {
   border-radius: 12px;
   background: #f5f8ff;
 }
+#brief-hint strong,
 #assumptions label {
   display: block;
   font-size: 13px;
@@ -833,6 +835,7 @@ dialog select {
   padding: 0 6px;
   font-size: 13px;
 }
+#brief-hint p,
 #assumptions p {
   color: #57657c;
   font-size: 12px;
@@ -857,11 +860,12 @@ dialog select {
   background: #e6efff;
   color: #3165d1;
 }
-.example:nth-child(4) i:first-child {
+.example:nth-child(5) i:first-child {
   background: #fff0db;
   color: #c46b13;
 }
 @media (max-width: 760px) {
+  #brief-hint,
   #assumptions {
     margin: 0 16px 12px;
     padding: 10px 12px;
@@ -869,6 +873,7 @@ dialog select {
   #assumptions p {
     display: none;
   }
+  #brief-hint strong,
   #assumptions label {
     font-size: 12px;
   }

@@ -1,5 +1,6 @@
 import { icon } from "./icons.js";
 import { generate } from "./generate.js";
+import { isBanking } from "./reference.js";
 import { makeGraph, addNode, removeNode, mermaid, palette } from "./graph.js";
 import { bounds, render, standalone } from "./render.js";
 
@@ -33,6 +34,15 @@ const samples = [
     features: [],
     text: "Residents need secure access to government services. Use AI to help people find official information and access personal services.",
     key: "public-services",
+  },
+  {
+    title: "Digital banking",
+    icon: "key",
+    system: "Banking assistant",
+    actor: "Customers",
+    features: [],
+    text: "A bank wants customers to use AI for guidance and securely check their account balances.",
+    key: "banking",
   },
   {
     title: "Customer support",
@@ -112,8 +122,21 @@ function redraw() {
     " connections";
   $("#source").textContent = mermaid(graph);
   $("#assumptions").hidden = !graph.reference;
-  if (graph.reference)
-    $("#scope").value = graph.reference.personal ? "personal" : "public";
+  $("#brief-hint").hidden =
+    graph.nodes.length !== 2 || !!graph.reference || graph.origin === "Example";
+  if (graph.reference) {
+    const { banking, personal, transfers } = graph.reference;
+    const scope = $("#scope");
+    scope.replaceChildren(
+      new Option(
+        banking ? "Read-only account access" : "Guidance and personal services",
+        "personal"
+      ),
+      new Option("Public guidance only", "public")
+    );
+    if (banking) scope.add(new Option("Accounts and transfers", "transfers"));
+    scope.value = transfers ? "transfers" : personal ? "personal" : "public";
+  }
   $("#meta").textContent = $("#meta").textContent.replace(
     "1 connections",
     "1 connection"
@@ -174,8 +197,15 @@ $("#copy").onclick = async () => {
 };
 function updateInput() {
   $("#counter").textContent = brief.value.length + " / 2,400";
+  const text = brief.value.trim();
+  const short = text.length < 10;
   $("#generate").disabled =
-    !job && (brief.value.trim().length < 10 || brief.value.includes("<|"));
+    !job && ((short && !isBanking(text)) || text.includes("<|"));
+  $("#disclosure").textContent = job
+    ? "Waiting for shared GPU capacity…"
+    : short && isBanking(text)
+    ? "Short brief. This draft stays in your browser."
+    : "Sent to Hugging Face. Avoid sensitive data.";
   $("#clear").disabled = !brief.value;
 }
 function loading(active) {
@@ -184,9 +214,6 @@ function loading(active) {
     : "Generate diagram";
   $("#generate kbd").hidden = active;
   $("#generate i").innerHTML = icon(active ? "close" : "sparkle");
-  $("#disclosure").textContent = active
-    ? "Waiting for shared GPU capacity…"
-    : "Sent to Hugging Face. Avoid sensitive data.";
   updateInput();
 }
 function cancelGeneration() {
@@ -208,7 +235,8 @@ $("#scope").onchange = () => {
   const { input, origin, reference } = graph;
   replace({
     ...makeGraph(reference.plan, input, {
-      personal: $("#scope").value === "personal",
+      personal: $("#scope").value !== "public",
+      transfers: $("#scope").value === "transfers",
     }),
     input,
     origin,
@@ -261,7 +289,7 @@ $("#generate").onclick = async () => {
     });
     toast(
       local
-        ? reason + " Showing a local keyword draft."
+        ? reason + " Showing a local draft."
         : "Diagram generated. Select a node to edit it.",
       local ? 4800 : 2500
     );
@@ -320,22 +348,50 @@ function edit(mode, id) {
     ? "Add node"
     : "Save changes";
   if (mode === "assumptions") {
+    const { banking, personal, transfers, ai, internal, isPublic } =
+      graph.reference;
     $("#fields").innerHTML = `
      <p><strong>Suggested architecture</strong><br>The editor adds this reference design to the extracted scope. Review it against the brief and any edits. It does not certify security or compliance.</p>
-     <p><strong>Public answers</strong><br>Filter sensitive input before asking the assistant. Restrict retrieval to approved public documents, cite the source and offer a staff handoff.</p>
      ${
-       graph.reference.personal
-         ? "<p><strong>Personal services</strong><br>Sign in separately. The service checks permission on each request. Keep the model away from personal records. Log redacted events and require human approval for high-impact decisions.</p>"
-         : "<p><strong>Information only</strong><br>Assume no accounts or record changes. Confirm that users only need guidance. Switch scope if people need personal services.</p>"
+       ai
+         ? `<p><strong>AI guidance</strong><br>Filter sensitive input. Limit the assistant to approved ${
+             internal ? "staff documents" : "public information"
+           }. Cite sources and offer a staff handoff. Keep account data and actions outside the assistant.</p>`
+         : ""
+     }
+     ${
+       !personal
+         ? "<p><strong>Information only</strong><br>Assume no accounts or record changes. Switch scope if people need personal services.</p>"
+         : banking
+         ? "<p><strong>Account access</strong><br>Verify sign-in and permissions for each account. The account service can read balances from the ledger. Log access without exposing account details.</p>"
+         : "<p><strong>Personal services</strong><br>Sign in separately. Check permissions on each request. Log redacted events and require human approval for high-impact decisions.</p>"
+     }
+     ${
+       transfers
+         ? "<p><strong>Transfers</strong><br>Ask the customer to confirm the payee and amount. Verify the approval on the server, check limits and fraud risk, and prevent duplicate payments.</p>"
+         : ""
      }
      <p><strong>Before deployment</strong><br>Which jurisdiction applies? What data can leave it? Who verifies the sources, sets retention and handles appeals?</p>
      <div class="refs">
-     <a href="https://www.gov.uk/government/publications/ai-playbook-for-the-uk-government" rel="noopener noreferrer" target="_blank">UK Government AI Playbook ↗</a>
+     ${
+       isPublic
+         ? '<a href="https://www.gov.uk/government/publications/ai-playbook-for-the-uk-government" rel="noopener noreferrer" target="_blank">UK Government AI Playbook ↗</a>'
+         : ""
+     }
+     ${
+       banking
+         ? '<a href="https://cheatsheetseries.owasp.org/cheatsheets/Transaction_Authorization_Cheat_Sheet.html" rel="noopener noreferrer" target="_blank">OWASP transaction authorization ↗</a>'
+         : ""
+     }
      <a href="https://pages.nist.gov/800-63-4/sp800-63/dirm/" rel="noopener noreferrer" target="_blank">NIST digital identity guidance ↗</a>
-     <a href="https://genai.owasp.org/llmrisk/llm062025-excessive-agency/" rel="noopener noreferrer" target="_blank">OWASP on excessive agency ↗</a></div>`;
+     ${
+       ai
+         ? '<a href="https://genai.owasp.org/llmrisk/llm062025-excessive-agency/" rel="noopener noreferrer" target="_blank">OWASP on excessive agency ↗</a>'
+         : ""
+     }</div>`;
   } else if (guide) {
     $("#fields").innerHTML =
-      "<p><strong>1. Write a brief</strong><br>Name the product, its users and the capabilities they need. Try one of the examples.</p><p><strong>2. Generate a draft</strong><br>Briefs go to the public Hugging Face Space. Keep private information out. When the model is unavailable, a local keyword draft is labelled on the canvas.</p><p><strong>3. Review and edit</strong><br>Drag nodes or the canvas. Select a node to rename it or add a connection. Select a line label to edit it. Review every component and protocol before implementation.</p><p><strong>4. Export</strong><br>Download an image or copy Mermaid source. Changes last until you reload this page.</p>";
+      "<p><strong>1. Write a brief</strong><br>Name the product, its users and the capabilities they need. Try one of the examples.</p><p><strong>2. Generate a draft</strong><br>Briefs of 10 characters or more go to the public Hugging Face Space. Short banking briefs stay in the browser. Keep private information out. When the model is unavailable, a local keyword draft is labelled on the canvas.</p><p><strong>3. Review and edit</strong><br>Drag nodes or the canvas. Select a node to rename it or add a connection. Select a line label to edit it. Review every component and protocol before implementation.</p><p><strong>4. Export</strong><br>Download an image or copy Mermaid source. Changes last until you reload this page.</p>";
   } else if (mode === "title") field("title", "Diagram name", graph.title, 60);
   else if (connect) field("label", "Connection label", edge.label, 16);
   else {

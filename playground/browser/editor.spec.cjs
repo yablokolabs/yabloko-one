@@ -178,3 +178,61 @@ test("the public service design separates guidance from account access", async (
   await expect(page.locator('[data-node="identity"]')).toHaveCount(1);
   await expect(page.locator("#scope")).toHaveValue("personal");
 });
+
+test("a short bank brief runs locally and has editable account and transfer scope", async ({
+  page,
+}) => {
+  const requests = [];
+  page.on("request", (req) => {
+    if (req.url().includes("hf.space")) requests.push(req.url());
+  });
+  await page.locator("#brief").fill("a bank");
+  await expect(page.locator("#generate")).toBeEnabled({ timeout: 900 });
+  await page.locator("#generate").click();
+  await expect(page.locator("#meta")).toContainText(
+    "Local draft + design rules"
+  );
+  await expect(page.locator("#scope")).toHaveValue("personal");
+  await expect(page.locator("#source")).toContainText("Core banking");
+  await expect(page.locator("#source")).not.toContainText("Payment service");
+  await page.locator("#scope").selectOption("transfers");
+  await expect(page.locator("#source")).toContainText("Payment service");
+  await page.locator("#review-assumptions").click();
+  await expect(page.getByRole("dialog")).toContainText("payee");
+  await expect(page.getByRole("dialog")).not.toContainText("assistant");
+  await page.keyboard.press("Escape");
+  await page.locator("#scope").selectOption("public");
+  await expect(page.locator("#source")).not.toContainText("Core banking");
+  await page.locator("#undo").click();
+  await expect(page.locator("#scope")).toHaveValue("transfers");
+  expect(requests).toEqual([]);
+});
+
+test("bank example separates AI from customer accounts and restores ordinary examples", async ({
+  page,
+}) => {
+  await page.goto("/?example=banking");
+  await expect(page.locator("#source")).toContainText("Core banking", {
+    timeout: 1000,
+  });
+  await expect(page.locator("#source")).toContainText(
+    "ai -->|Read only| content"
+  );
+  await page.locator("#scope").selectOption("public");
+  await expect(page.locator("#source")).not.toContainText("Identity provider");
+  await page.locator(".example").nth(2).click();
+  await expect(page.locator("#scope option[value=transfers]")).toHaveCount(0);
+  await expect(page.locator("#source")).toContainText("Agency services");
+});
+
+test("unknown sparse briefs show guidance on how to get a more useful diagram", async ({
+  page,
+}) => {
+  await page.route("https://*.hf.space/**", (route) => route.abort());
+  await page.locator("#brief").fill("Design a system for the neighborhood.");
+  await page.locator("#generate").click();
+  await expect(page.locator("#meta")).toContainText("Local draft");
+  await expect(page.locator("#brief-hint")).toBeVisible({ timeout: 1000 });
+  await page.locator(".example").first().click();
+  await expect(page.locator("#brief-hint")).toBeHidden();
+});

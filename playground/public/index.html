@@ -69,12 +69,16 @@
           </button>
           <div id="disclosure">Sent to Hugging Face. Avoid sensitive data.</div>
         </section>
+        <section id="brief-hint" role="status" hidden>
+          <strong>What should people do?</strong>
+          <p>
+            Add a user action, a channel, and the data needed. For example,
+            “Members use a mobile app to book classes and get email reminders.”
+          </p>
+        </section>
         <section id="assumptions" hidden>
           <label for="scope">Assumed service scope</label>
-          <select id="scope">
-            <option value="personal">Guidance and personal services</option>
-            <option value="public">Public guidance only</option>
-          </select>
+          <select id="scope"></select>
           <p>Changing scope rebuilds this draft. Undo restores your edits.</p>
           <button id="review-assumptions">
             <i data-icon="shield"></i>Review assumptions
